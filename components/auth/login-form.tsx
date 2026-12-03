@@ -140,12 +140,12 @@ export function LoginForm() {
     try {
       const device = await collectDeviceInfo();
       const data = await subspaceRequest<{
-        authVerifyOtp: { auth_token?: string | null } | null;
+        authVerifyOtp: { auth_token?: string | null; id?: string | null } | null;
       }>(VERIFY_OTP, { phone, otp, ...device });
       const token = data.authVerifyOtp?.auth_token;
       if (!token) throw new Error("Verification failed. Request a new code and try again.");
       // The server checks the token with Subspace before starting a session.
-      await postJson("/api/auth/session", { token, phone });
+      await postJson("/api/auth/session", { token, id: data.authVerifyOtp?.id, phone });
       hardNavigate("/data/local");
     } catch (err) {
       setError(errorText(err));
