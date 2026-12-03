@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, LoaderCircleIcon } from "lucide-react";
+import { collectDeviceInfo } from "@/lib/device";
 import { hardNavigate } from "@/lib/navigation";
 import { CAP_API_ENDPOINT } from "@/lib/subspace";
 
@@ -136,7 +137,8 @@ export function LoginForm() {
     setBusy(true);
     setError(null);
     try {
-      await postJson("/api/auth/verify-otp", { phone, otp });
+      const device = await collectDeviceInfo();
+      await postJson("/api/auth/verify-otp", { phone, otp, ...device });
       hardNavigate("/data/local");
     } catch (err) {
       setError(errorText(err));

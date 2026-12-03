@@ -25,6 +25,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "sent" });
   } catch (error) {
     if (error instanceof SubspaceAuthError) {
+      console.warn(`[auth] Subspace send-otp failed: ${error.message}`);
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error(error);

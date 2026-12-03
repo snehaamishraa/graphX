@@ -94,10 +94,19 @@ export async function sendOtp(phone: string, captchaToken: string): Promise<void
   await gql(SEND_OTP, { phone, recaptcha_token: captchaToken });
 }
 
-export async function verifyOtp(phone: string, otp: string) {
+/** Device details superfast's login page sends with the OTP (same contract). */
+export type DeviceInfo = {
+  device_data: string;
+  device_id: string;
+  ip_address: string;
+  version: number;
+  lang: string;
+};
+
+export async function verifyOtp(phone: string, otp: string, device: DeviceInfo) {
   const data = await gql<{
     authVerifyOtp: { auth_token?: string; id?: string } | null;
-  }>(VERIFY_OTP, { phone, otp });
+  }>(VERIFY_OTP, { phone, otp, ...device });
   const result = data.authVerifyOtp;
   if (!result?.auth_token || !result.id) {
     throw new SubspaceAuthError("OTP verification failed. Request a new OTP and try again.");
