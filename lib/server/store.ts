@@ -6,10 +6,16 @@ import type { SavedList } from "@/lib/types";
 /**
  * Tiny JSON-file store in ./.data (free, no database needed on your laptop).
  * Only Google place_ids are stored, never names/phones/ratings, as Google's
- * terms require. To deploy online, swap this for a free Postgres (Neon/Supabase).
+ * terms require.
+ *
+ * On Vercel the project folder is read-only, so files go to /tmp instead.
+ * /tmp is per server instance and gets wiped, so online, lists and "Last Seen"
+ * don't stick. For that, swap this for a free Postgres (Neon/Supabase).
  */
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join("/tmp", "graphx-data")
+  : path.join(process.cwd(), ".data");
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -76,14 +82,17 @@ export const FREE_CALLS_PER_DAY = 100;
 type Usage = { date: string; calls: number };
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Counts Google calls made through GraphX today (approximate "credits" used). */
+/**
+ * Counts Google calls made through GraphX today (approximate "credits" used).
+ * Never fails a search: if the count can't be saved, it is skipped.
+ */
 export function recordGoogleCalls(n: number): Promise<void> {
   if (n <= 0) return Promise.resolve();
   return serialized(async () => {
     const usage = await readJson<Usage>("usage.json", { date: today(), calls: 0 });
     const calls = (usage.date === today() ? usage.calls : 0) + n;
     await writeJson("usage.json", { date: today(), calls });
-  });
+  }).catch((error: unknown) => console.warn("[store] usage not saved:", error));
 }
 
 export async function googleCallsToday(): Promise<number> {
@@ -93,7 +102,8 @@ export async function googleCallsToday(): Promise<number> {
 
 /**
  * Records that these place_ids were seen now and returns when each was seen
- * before (null = never). Powers the "Last Seen" column.
+ * before (null = never). Powers the "Last Seen" column. Never fails a search:
+ * if the file can't be written, every business just shows "Just now".
  */
 export function markSeen(ids: string[]): Promise<Record<string, string | null>> {
   return serialized(async () => {
@@ -106,5 +116,8 @@ export function markSeen(ids: string[]): Promise<Record<string, string | null>> 
     }
     if (ids.length) await writeJson("seen.json", seen);
     return previous;
+  }).catch((error: unknown) => {
+    console.warn("[store] last-seen not saved:", error);
+    return {};
   });
 }

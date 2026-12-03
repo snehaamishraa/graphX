@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, LoaderCircleIcon } from "lucide-react";
 import { collectDeviceInfo } from "@/lib/device";
 import { hardNavigate } from "@/lib/navigation";
-import { CAP_API_ENDPOINT } from "@/lib/subspace";
+import { CAP_API_ENDPOINT, SEND_OTP, VERIFY_OTP, subspaceRequest } from "@/lib/subspace";
 
 const COUNTRIES = [
   { code: "IN", dial: "91", name: "India" },
@@ -115,7 +115,8 @@ export function LoginForm() {
     setError(null);
     try {
       const captchaToken = await solveCaptcha();
-      await postJson("/api/auth/send-otp", { phone, captchaToken });
+      // Sent from the browser, like Subspace's own apps (see lib/subspace.ts).
+      await subspaceRequest(SEND_OTP, { phone, recaptcha_token: captchaToken });
       setStep("otp");
       setOtp("");
       setResendIn(30);
@@ -138,7 +139,13 @@ export function LoginForm() {
     setError(null);
     try {
       const device = await collectDeviceInfo();
-      await postJson("/api/auth/verify-otp", { phone, otp, ...device });
+      const data = await subspaceRequest<{
+        authVerifyOtp: { auth_token?: string | null } | null;
+      }>(VERIFY_OTP, { phone, otp, ...device });
+      const token = data.authVerifyOtp?.auth_token;
+      if (!token) throw new Error("Verification failed. Request a new code and try again.");
+      // The server checks the token with Subspace before starting a session.
+      await postJson("/api/auth/session", { token, phone });
       hardNavigate("/data/local");
     } catch (err) {
       setError(errorText(err));

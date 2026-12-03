@@ -22,11 +22,22 @@ export type Session = {
 
 let cachedSecret: Buffer | null = null;
 
-/** GRAPHX_SESSION_SECRET, or a random secret kept in .data/session-secret. */
+export class SessionConfigError extends Error {}
+
+/**
+ * GRAPHX_SESSION_SECRET, or (locally) a random secret kept in
+ * .data/session-secret. On Vercel the env var is required: the filesystem is
+ * read-only and every server instance must share the same secret.
+ */
 function secret(): Buffer {
   if (cachedSecret) return cachedSecret;
   const fromEnv = process.env.GRAPHX_SESSION_SECRET?.trim();
   if (fromEnv) return (cachedSecret = Buffer.from(fromEnv));
+  if (process.env.VERCEL) {
+    throw new SessionConfigError(
+      "GRAPHX_SESSION_SECRET is not set. Add it in Vercel → Settings → Environment Variables, then redeploy.",
+    );
+  }
 
   const file = path.join(process.cwd(), ".data", "session-secret");
   try {
@@ -58,7 +69,12 @@ export function readSession(value: string | undefined | null): Session | null {
   const [payload, signature] = value.split(".");
   if (!payload || !signature) return null;
 
-  const expected = Buffer.from(sign(payload));
+  let expected: Buffer;
+  try {
+    expected = Buffer.from(sign(payload));
+  } catch {
+    return null;
+  }
   const given = Buffer.from(signature);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
 
