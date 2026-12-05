@@ -11,19 +11,17 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import type { LocationMode, LocationSel } from "@/lib/types";
+import type { Country, LocationMode, LocationSel } from "@/lib/types";
 import { fieldButtonClass } from "./field";
 
-const PLACEHOLDER: Record<LocationMode, string> = {
-  city: "Add city…",
-  zip: "Add zip…",
-  state: "Add state…",
+const PLACEHOLDER: Record<Country, Record<LocationMode, string>> = {
+  IN: { city: "Add city…", zip: "Add PIN code…", state: "Add state…" },
+  US: { city: "Add city…", zip: "Add zip…", state: "Add state…" },
 };
 
-const SEARCH_HINT: Record<LocationMode, string> = {
-  city: "Search cities…",
-  zip: "Type a ZIP code…",
-  state: "Search states…",
+const SEARCH_HINT: Record<Country, Record<LocationMode, string>> = {
+  IN: { city: "Search cities, e.g. Bokaro…", zip: "Type a PIN code…", state: "Search states…" },
+  US: { city: "Search cities…", zip: "Type a ZIP code…", state: "Search states…" },
 };
 
 const compact = new Intl.NumberFormat("en-US", {
@@ -32,10 +30,12 @@ const compact = new Intl.NumberFormat("en-US", {
 });
 
 export function LocationPicker({
+  country,
   mode,
   value,
   onChange,
 }: {
+  country: Country;
   mode: LocationMode;
   value: LocationSel | null;
   onChange: (value: LocationSel | null) => void;
@@ -45,12 +45,12 @@ export function LocationPicker({
   const [items, setItems] = useState<LocationSel[]>([]);
   const [total, setTotal] = useState(0);
 
-  // Suggestions come from free offline US data (/api/locations), not Google.
+  // Suggestions come from free offline US / India data (/api/locations), not Google.
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({ mode, q: search });
+      const params = new URLSearchParams({ country, mode, q: search });
       fetch(`/api/locations?${params}`, { signal: controller.signal })
         .then((res) => res.json() as Promise<{ items?: LocationSel[]; total?: number }>)
         .then((data) => {
@@ -63,7 +63,7 @@ export function LocationPicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, mode, search]);
+  }, [open, country, mode, search]);
 
   function choose(next: LocationSel) {
     onChange(next);
@@ -77,13 +77,13 @@ export function LocationPicker({
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label={PLACEHOLDER[mode].replace("…", "")}
+            aria-label={PLACEHOLDER[country][mode].replace("…", "")}
             className={fieldButtonClass}
           >
             {value ? (
               <span className="truncate pr-6">{value.label}</span>
             ) : (
-              <span className="text-muted-foreground">{PLACEHOLDER[mode]}</span>
+              <span className="text-muted-foreground">{PLACEHOLDER[country][mode]}</span>
             )}
             <ChevronDownIcon className="ml-auto size-4 shrink-0 text-muted-foreground" />
           </button>
@@ -91,14 +91,16 @@ export function LocationPicker({
         <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder={SEARCH_HINT[mode]}
+              placeholder={SEARCH_HINT[country][mode]}
               value={search}
               onValueChange={setSearch}
               inputMode={mode === "zip" ? "numeric" : undefined}
             />
             <CommandList className="max-h-[360px]">
               <CommandEmpty>
-                {mode === "zip" && !search.trim() ? "Start typing a ZIP code." : "No matches."}
+                {mode === "zip" && !search.trim()
+                  ? `Start typing a ${country === "IN" ? "PIN" : "ZIP"} code.`
+                  : "No matches."}
               </CommandEmpty>
               {items.length ? (
                 <CommandGroup>
@@ -110,12 +112,14 @@ export function LocationPicker({
                       onSelect={() => choose(item)}
                       className="py-2 text-[15px] [&>svg:last-child]:ml-0"
                     >
-                      <span className="truncate">{item.label}</span>
-                      {item.detail ? (
-                        <span className="truncate text-xs text-muted-foreground">
-                          {item.detail}
-                        </span>
-                      ) : null}
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{item.label}</span>
+                        {item.detail ? (
+                          <span className="truncate text-xs text-muted-foreground">
+                            {item.detail}
+                          </span>
+                        ) : null}
+                      </span>
                       {item.population ? (
                         <span
                           title={`Population: ${item.population.toLocaleString("en-US")}`}

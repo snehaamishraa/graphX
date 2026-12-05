@@ -2,6 +2,7 @@ import { hostname } from "@/lib/format";
 import type {
   Business,
   CategorySel,
+  Country,
   LocationMode,
   LocationSel,
   SearchQuery,
@@ -15,6 +16,7 @@ export type ColumnKey = "location" | "phone" | "website" | "rating" | "lastSeen"
 /** Filters that need a new Google search when they change. */
 export type QueryState = {
   category: CategorySel | null;
+  country: Country;
   locationMode: LocationMode;
   location: LocationSel | null;
   within: WithinKey;
@@ -30,11 +32,19 @@ export type ClientFilters = {
   hideChains: boolean;
 };
 
-export const LOCATION_MODES: { value: LocationMode; label: string }[] = [
-  { value: "city", label: "City" },
-  { value: "zip", label: "Zip" },
-  { value: "state", label: "State" },
+export const COUNTRY_OPTIONS: { value: Country; label: string }[] = [
+  { value: "IN", label: "India" },
+  { value: "US", label: "United States" },
 ];
+
+/** "City | Zip | State"; India calls its postal codes PIN codes. */
+export function locationModes(country: Country): { value: LocationMode; label: string }[] {
+  return [
+    { value: "city", label: "City" },
+    { value: "zip", label: country === "IN" ? "PIN" : "Zip" },
+    { value: "state", label: "State" },
+  ];
+}
 
 export const WITHIN_OPTIONS: { value: WithinKey; label: string }[] = [
   { value: "exact", label: "Exact location" },
@@ -80,6 +90,7 @@ export const NO_CLIENT_FILTERS: ClientFilters = {
 
 export const EMPTY_QUERY: QueryState = {
   category: null,
+  country: "IN",
   locationMode: "city",
   location: null,
   within: "exact",
@@ -93,6 +104,7 @@ export const SAMPLE_START_LOCATION: LocationSel = {
   city: "Houston",
   state: "TX",
   stateName: "Texas",
+  country: "US",
   lat: 29.7604,
   lng: -95.3698,
 };

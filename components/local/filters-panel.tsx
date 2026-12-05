@@ -15,9 +15,10 @@ import { Field } from "./field";
 import { LocationPicker } from "./location-picker";
 import { Segmented } from "./segmented";
 import {
-  LOCATION_MODES,
+  COUNTRY_OPTIONS,
   RATING_OPTIONS,
   WITHIN_OPTIONS,
+  locationModes,
   type ClientFilters,
   type QueryState,
   type WithinKey,
@@ -65,9 +66,15 @@ export function FiltersPanel({
 
       <Field label="Location">
         <Segmented
+          label="Country"
+          value={query.country}
+          options={COUNTRY_OPTIONS}
+          onChange={(country) => onQueryChange({ country, location: null })}
+        />
+        <Segmented
           label="Location type"
           value={query.locationMode}
-          options={LOCATION_MODES}
+          options={locationModes(query.country)}
           onChange={(locationMode) =>
             onQueryChange({
               locationMode,
@@ -77,7 +84,8 @@ export function FiltersPanel({
           }
         />
         <LocationPicker
-          key={query.locationMode}
+          key={`${query.country}:${query.locationMode}`}
+          country={query.country}
           mode={query.locationMode}
           value={query.location}
           onChange={(location) => onQueryChange({ location })}

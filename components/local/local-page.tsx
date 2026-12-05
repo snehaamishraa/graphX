@@ -55,7 +55,11 @@ type Status =
   | { kind: "loading-more" }
   | { kind: "error"; message: string };
 
-const SAMPLE_START_QUERY: QueryState = { ...EMPTY_QUERY, location: SAMPLE_START_LOCATION };
+const SAMPLE_START_QUERY: QueryState = {
+  ...EMPTY_QUERY,
+  country: "US",
+  location: SAMPLE_START_LOCATION,
+};
 
 /** The session expired: send the user back to the Subspace login. */
 function signInAgain(): never {

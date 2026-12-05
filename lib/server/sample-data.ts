@@ -65,6 +65,21 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 function candidateZips(req: SearchRequest): ZipCode[] {
   const loc = req.location;
+  if (loc.country === "IN") {
+    // No ZIP data for India: use the city itself, or the state's biggest cities.
+    const places =
+      loc.mode === "state"
+        ? topCitiesInState(loc.state, 12)
+        : [{ city: loc.city ?? loc.label, stateName: loc.stateName ?? "", lat: loc.lat, lng: loc.lng }];
+    return places.map((p) => ({
+      zip: loc.mode === "zip" ? (loc.zip ?? "") : "",
+      latitude: p.lat,
+      longitude: p.lng,
+      city: p.city,
+      state: p.stateName,
+      country: "IN",
+    }));
+  }
   if (req.withinMiles != null && loc.mode !== "state") {
     return zipsNear(loc.lat, loc.lng, req.withinMiles);
   }

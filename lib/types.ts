@@ -1,5 +1,7 @@
 export type LocationMode = "city" | "zip" | "state";
 
+export type Country = "US" | "IN";
+
 /** A place the user picked in the City / Zip / State box. */
 export type LocationSel = {
   mode: LocationMode;
@@ -8,9 +10,11 @@ export type LocationSel = {
   /** Secondary text shown in the dropdown, e.g. "Houston, TX" for a ZIP. */
   detail?: string;
   city?: string;
-  /** Two-letter state code, e.g. "TX". */
+  /** US: two-letter code ("TX"). India: GeoNames state number ("16" = Maharashtra). */
   state: string;
   stateName?: string;
+  /** Missing on older saved selections, which were all US. */
+  country?: Country;
   zip?: string;
   /** City population (GeoNames), shown as the badge in the city list. */
   population?: number;
@@ -47,6 +51,8 @@ export type Business = {
   categories: string[];
   city: string | null;
   state: string | null;
+  /** Full state name from Google (e.g. "Maharashtra"); used to match Indian places. */
+  stateName?: string | null;
   zip: string | null;
   address: string | null;
   phone: string | null;

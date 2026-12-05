@@ -41,7 +41,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-!.env.example
 
 # saved lists + "last seen" place_ids (local JSON store)
 /.data/

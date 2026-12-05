@@ -6,7 +6,7 @@ import type {
   LocationSel,
   SearchRequest,
 } from "@/lib/types";
-import { zipsForPlace } from "./us-locations";
+import { locationForPlace, zipsForPlace } from "./us-locations";
 
 /**
  * Google Places API (New) — Text Search.
@@ -57,7 +57,7 @@ type GooglePlace = {
   googleMapsTypeLabel?: { text: string };
   primaryTypeDisplayName?: { text: string };
   formattedAddress?: string;
-  addressComponents?: { longText: string; shortText: string; types: string[] }[];
+  addressComponents?: { longText?: string; shortText?: string; types?: string[] }[];
   nationalPhoneNumber?: string;
   websiteUri?: string;
   rating?: number;
@@ -69,6 +69,11 @@ type GooglePlace = {
 const ratingAvailable = () => !blockedFields.has("places.rating");
 
 function placeText(loc: LocationSel): string {
+  if (loc.country === "IN") {
+    if (loc.mode === "state") return `${loc.stateName ?? loc.label}, India`;
+    if (loc.mode === "zip") return `${loc.zip}, ${loc.city}, ${loc.stateName}, India`;
+    return `${loc.city}, ${loc.stateName}, India`;
+  }
   if (loc.mode === "zip") return `${loc.city}, ${loc.state} ${loc.zip}`;
   if (loc.mode === "city") return `${loc.city}, ${loc.state}`;
   return loc.stateName ?? loc.label;
@@ -90,7 +95,7 @@ function buildBody(req: SearchRequest, includedType: string | null) {
     textQuery: usesRadius(req) ? what : `${what} in ${placeText(req.location)}`,
     pageSize: 20,
     languageCode: "en",
-    regionCode: "US",
+    regionCode: req.location.country ?? "US",
   };
   if (includedType) {
     body.includedType = includedType;
@@ -108,7 +113,8 @@ function buildBody(req: SearchRequest, includedType: string | null) {
 
 function toBusiness(p: GooglePlace): Business {
   const part = (type: string, short = false) => {
-    const c = p.addressComponents?.find((c) => c.types.includes(type));
+    // Some components (often in India) come back without `types`.
+    const c = p.addressComponents?.find((c) => c.types?.includes(type));
     return (short ? c?.shortText : c?.longText) ?? null;
   };
   const labels = [p.googleMapsTypeLabel?.text, p.primaryTypeDisplayName?.text].filter(
@@ -124,6 +130,7 @@ function toBusiness(p: GooglePlace): Business {
     categories,
     city: part("locality") ?? part("sublocality_level_1") ?? part("postal_town"),
     state: part("administrative_area_level_1", true),
+    stateName: part("administrative_area_level_1"),
     zip: part("postal_code"),
     address: p.formattedAddress ?? null,
     phone: p.nationalPhoneNumber ?? null,
@@ -146,6 +153,23 @@ function inChosenArea(b: Business, req: SearchRequest): boolean {
   }
   const same = (a: string | null | undefined, c: string | null | undefined) =>
     Boolean(a && c && a.toLowerCase() === c.toLowerCase());
+
+  if (loc.country === "IN") {
+    if (loc.mode === "zip") return same(b.zip, loc.zip);
+    // Google's Indian state codes and city spellings vary ("Bengaluru" vs
+    // "Bangalore"), so match on full names and the formatted address.
+    const squash = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z]/g, "");
+    const address = squash(b.address);
+    const has = (name: string | undefined) => Boolean(name) && address.includes(squash(name));
+    const google = squash(b.stateName);
+    const wanted = squash(loc.stateName);
+    const inState =
+      Boolean(google && wanted && (google.includes(wanted) || wanted.includes(google))) ||
+      has(loc.stateName);
+    if (loc.mode === "state") return inState;
+    return inState && (same(b.city, loc.city) || has(loc.city));
+  }
+
   if (loc.mode === "zip") return same(b.zip, loc.zip);
   if (loc.mode === "city") return same(b.city, loc.city) && same(b.state, loc.state);
   return same(b.state, loc.state);
@@ -247,7 +271,8 @@ export async function lookupGoogle(input: LookupInput, apiKey: string) {
   const add = (places: GooglePlace[]) => {
     for (const p of places) if (!found.has(p.id)) found.set(p.id, toBusiness(p));
   };
-  const base = { pageSize: 20, languageCode: "en", regionCode: "US" };
+  const region = locationForPlace(input.place)?.country ?? "US";
+  const base = { pageSize: 20, languageCode: "en", regionCode: region };
   let calls = 0;
 
   const mainQuery = { ...base, textQuery: `${input.category} in ${input.place}` };
